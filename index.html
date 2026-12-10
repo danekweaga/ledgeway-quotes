@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ledgeway quotes</title>
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font: 18px/1.4 Georgia, "Iowan Old Style", serif;
+    background: #f4f1ea;
+    color: #1c1915;
+  }
+  header, main { max-width: 40rem; margin: 0 auto; padding: 1rem 1rem 0; }
+  header { padding-top: 1.25rem; }
+  h1 { font-size: 1.6rem; margin: 0 0 .25rem; }
+  h2 { font-size: 1.15rem; margin: 0 0 .6rem; }
+  p { margin: .4rem 0; }
+  .rule {
+    background: #fff;
+    border-left: 6px solid #9a3412;
+    padding: .7rem .9rem;
+    margin: .8rem 0 0;
+  }
+  label { display: block; font-weight: 700; margin: .8rem 0 .3rem; }
+  input[type="date"], input[type="search"] {
+    width: 100%;
+    font: 1.05rem/1.3 Georgia, serif;
+    padding: .7rem .8rem;
+    border: 2px solid #1c1915;
+    background: #fff;
+  }
+  section {
+    background: #fff;
+    border: 1px solid #d6d0c4;
+    padding: 1rem;
+    margin: 1rem 0;
+  }
+  .card {
+    border-top: 1px solid #e6e0d4;
+    padding: .8rem 0;
+  }
+  .card:first-child { border-top: 0; padding-top: 0; }
+  .card strong { display: block; }
+  .first { background: #fff7ed; margin: 0 -1rem; padding: .8rem 1rem; }
+  .warn { color: #9a3412; font-weight: 700; }
+  button {
+    font: 1rem/1.2 Georgia, serif;
+    background: #fff;
+    border: 2px solid #1c1915;
+    padding: .45rem .7rem;
+    margin: .25rem .25rem 0 0;
+  }
+  .fine { font-size: .9rem; color: #444; }
+  footer { max-width: 40rem; margin: 0 auto; padding: 0 1rem 2rem; font-size: .85rem; color: #444; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Ledgeway quotes</h1>
+  <p class="rule">Heat pump and panel jobs go first. Joanne said yes to that. Tom writes the numbers on Sunday night. This page does not guess a price, and it does not text anyone.</p>
+  <label for="day">What day is it?</label>
+  <input id="day" type="date" value="2026-12-10">
+</header>
+<main>
+  <section>
+    <h2>Someone is calling</h2>
+    <p>Type the name they give. Read the answer back. Do not say Tom has it unless this page says it was forwarded.</p>
+    <label for="who">Customer name</label>
+    <input id="who" type="search" placeholder="Name" autocomplete="off">
+    <div id="answer"></div>
+  </section>
+  <section>
+    <h2>What Tom prices next</h2>
+    <p>No login. Heat pump and panel jobs are first. After those, the oldest request that still has no number.</p>
+    <div id="next"></div>
+  </section>
+  <section>
+    <h2>Heat pump and panel</h2>
+    <div id="big"></div>
+  </section>
+</main>
+<footer>
+  Practice records from Wes's sheet, September to December 2026. Phone numbers and email addresses are not on this page. Texts a customer sent straight to Tom are missing until he tells Wes.
+</footer>
+<script src="data.js"></script>
+<script>
+const dayEl = document.getElementById("day");
+const whoEl = document.getElementById("who");
+const answerEl = document.getElementById("answer");
+const nextEl = document.getElementById("next");
+const bigEl = document.getElementById("big");
+
+function asOf() {
+  const v = dayEl.value || "2026-12-10";
+  return new Date(v + "T12:00:00");
+}
+function parse(s) {
+  if (!s) return null;
+  return new Date(s + "T12:00:00");
+}
+function fmt(d) {
+  return d.toLocaleDateString("en-CA", { month: "short", day: "numeric" });
+}
+function money(n) {
+  const x = Number(n);
+  if (!n || Number.isNaN(x)) return "";
+  return "$" + x.toLocaleString("en-CA");
+}
+function daysBetween(a, b) {
+  return Math.round((b - a) / 86400000);
+}
+function isBig(row) {
+  const t = (row.job_type + " " + row.job).toLowerCase();
+  return t.includes("heat pump") || t.includes("panel");
+}
+function seen(row, today) {
+  const rec = parse(row.received);
+  return rec && rec <= today;
+}
+function forwardedBy(row, today) {
+  const f = parse(row.forwarded);
+  return f && f <= today;
+}
+function quotedBy(row, today) {
+  const q = parse(row.quote_sent);
+  return q && q <= today;
+}
+function sundayName(today) {
+  const d = new Date(today);
+  const ahead = (7 - d.getDay()) % 7;
+  d.setDate(d.getDate() + ahead);
+  if (ahead === 0) return "tonight (Sunday)";
+  return "Sunday, " + fmt(d);
+}
+function sentence(row, today) {
+  const rec = parse(row.received);
+  const waited = daysBetween(rec, quotedBy(row, today) ? parse(row.quote_sent) : today);
+  let line = row.customer + ", " + row.address + ". " + row.job + ". Asked " + fmt(rec) + ".";
+  if (!forwardedBy(row, today)) {
+    line += " Not forwarded to Tom. Do not say Tom has it.";
+  } else if (!quotedBy(row, today)) {
+    line += " Forwarded " + fmt(parse(row.forwarded)) + ". No number yet. " + waited + " days. Tom writes the number " + sundayName(today) + ".";
+  } else {
+    line += " Quote went out " + fmt(parse(row.quote_sent));
+    if (row.amount) line += " for " + money(row.amount);
+    line += ". " + row.status + ".";
+    if (row.notes) line += " " + row.notes;
+  }
+  if (row.channel === "text to Tom") line += " This started as a text to Tom.";
+  if (isBig(row) && !quotedBy(row, today)) line += " Joanne's rule: this one goes first.";
+  return line;
+}
+function waiting(today) {
+  return window.ROWS.filter(r => seen(r, today) && !quotedBy(r, today))
+    .sort((a, b) => {
+      const big = Number(isBig(b)) - Number(isBig(a));
+      if (big) return big;
+      return parse(a.received) - parse(b.received);
+    });
+}
+function draw() {
+  const today = asOf();
+  const q = whoEl.value.trim().toLowerCase();
+  if (!q) {
+    answerEl.innerHTML = "";
+  } else {
+    const hits = window.ROWS.filter(r => seen(r, today) && r.customer.toLowerCase().includes(q));
+    if (!hits.length) {
+      answerEl.innerHTML = "<p class='warn'>No request under that name on Wes's sheet. A text straight to Tom is missing until he tells Wes.</p>";
+    } else if (hits.length > 1) {
+      answerEl.innerHTML = "<p>More than one. Pick the caller.</p>" + hits.map(r =>
+        "<button type='button' data-name='" + r.customer.replaceAll("'", "&#39;") + "'>" + r.customer + "</button>"
+      ).join("");
+    } else {
+      const row = hits[0];
+      const klass = !forwardedBy(row, today) ? "warn" : "";
+      answerEl.innerHTML = "<div class='card'><p class='" + klass + "'>" + sentence(row, today) + "</p></div>";
+    }
+  }
+  const list = waiting(today);
+  nextEl.innerHTML = list.length ? list.slice(0, 8).map((r, i) =>
+    "<div class='card" + (i === 0 ? " first" : "") + "'><strong>" + (i + 1) + ". " + r.customer + "</strong>" +
+    r.job + "<br>" + r.address + "<br><span class='fine'>" +
+    (forwardedBy(r, today) ? "Forwarded " + fmt(parse(r.forwarded)) : "Not forwarded") +
+    " · " + daysBetween(parse(r.received), today) + " days</span></div>"
+  ).join("") : "<p>Nothing is waiting for a number.</p>";
+  const big = window.ROWS.filter(r => seen(r, today) && isBig(r));
+  const open = big.filter(r => !quotedBy(r, today));
+  const done = big.filter(r => quotedBy(r, today));
+  bigEl.innerHTML =
+    "<p><strong>Still waiting: " + open.length + "</strong></p>" +
+    (open.map(r => "<div class='card'><strong>" + r.customer + "</strong>" + sentence(r, today) + "</div>").join("") || "<p>None waiting.</p>") +
+    "<p><strong>Already quoted</strong></p>" +
+    done.slice().reverse().slice(0, 6).map(r => "<div class='card'><span class='fine'>" + sentence(r, today) + "</span></div>").join("");
+}
+dayEl.addEventListener("input", draw);
+whoEl.addEventListener("input", draw);
+answerEl.addEventListener("click", (e) => {
+  const btn = e.target.closest("button");
+  if (!btn) return;
+  whoEl.value = btn.dataset.name;
+  draw();
+});
+draw();
+</script>
+</body>
+</html>
