@@ -139,7 +139,9 @@ function sentence(row, today) {
   const rec = parse(row.received);
   const waited = daysBetween(rec, quotedBy(row, today) ? parse(row.quote_sent) : today);
   let line = row.customer + ", " + row.address + ". " + row.job + ". Asked " + fmt(rec) + ".";
-  if (!forwardedBy(row, today)) {
+  if (row.status === "no quote") {
+    line += " No quote went out. " + (row.notes || "It is closed.");
+  } else if (!forwardedBy(row, today)) {
     line += " Not forwarded to Tom. Do not say Tom has it.";
   } else if (!quotedBy(row, today)) {
     line += " Forwarded " + fmt(parse(row.forwarded)) + ". No number yet. " + waited + " days. Tom writes the number " + sundayName(today) + ".";
@@ -154,7 +156,7 @@ function sentence(row, today) {
   return line;
 }
 function waiting(today) {
-  return window.ROWS.filter(r => seen(r, today) && !quotedBy(r, today))
+  return window.ROWS.filter(r => seen(r, today) && r.status === "waiting for quote")
     .sort((a, b) => {
       const big = Number(isBig(b)) - Number(isBig(a));
       if (big) return big;
